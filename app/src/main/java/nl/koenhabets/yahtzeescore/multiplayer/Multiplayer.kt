@@ -3,6 +3,7 @@ package nl.koenhabets.yahtzeescore.multiplayer
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -179,7 +180,7 @@ class Multiplayer(
                 message.u,
                 message.s,
                 null,
-                Date().time,
+                SystemClock.elapsedRealtime(),
                 isLocal = false,
                 null
             )
@@ -201,7 +202,7 @@ class Multiplayer(
             score.username,
             score.score,
             score.fullScore,
-            Date().time,
+            SystemClock.elapsedRealtime(),
             isLocal = false,
             score.game
         )
@@ -238,6 +239,7 @@ class Multiplayer(
     }
 
     fun stopMultiplayer() {
+        listener = null
         updateTimer?.cancel()
         updateTimer?.purge()
         yatzyServerClient?.disconnect()

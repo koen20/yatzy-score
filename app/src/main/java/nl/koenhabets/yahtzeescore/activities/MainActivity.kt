@@ -7,6 +7,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -36,6 +37,7 @@ import nl.koenhabets.yahtzeescore.dialog.AddPlayerDialog
 import nl.koenhabets.yahtzeescore.dialog.GameEndDialog
 import nl.koenhabets.yahtzeescore.dialog.PlayerScoreDialog
 import nl.koenhabets.yahtzeescore.model.PlayerItem
+import nl.koenhabets.yahtzeescore.model.pruneInactivePlayers
 import nl.koenhabets.yahtzeescore.multiplayer.Multiplayer
 import nl.koenhabets.yahtzeescore.multiplayer.Multiplayer.MultiplayerListener
 import nl.koenhabets.yahtzeescore.view.ScoreView
@@ -50,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     var multiplayerEnabled = false
     private var playerAdapter: PlayerAdapter? = null
     private val multiplayerPlayers: MutableList<PlayerItem> = ArrayList()
+    private val expirePlayers = Runnable { updateMultiplayerUI(null, null) }
     private var playerScoreDialog: PlayerScoreDialog? = null
     private var addPlayerDialog: AddPlayerDialog? = null
     private lateinit var binding: ActivityMainBinding
@@ -401,6 +404,14 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("NotifyDataSetChanged")
     fun updateMultiplayerUI(position: Int?, existing: Boolean?) {
+        if (!multiplayerEnabled) return
+
+        val list = binding.recyclerViewMultiplayer
+        list.removeCallbacks(expirePlayers)
+        multiplayerPlayers.pruneInactivePlayers(SystemClock.elapsedRealtime())?.let { delayMs ->
+            list.postDelayed(expirePlayers, delayMs)
+        }
+
         if (multiplayerPlayers.size > 1) {
             binding.recyclerViewMultiplayer.visibility = View.VISIBLE
             binding.textViewOp.setText(R.string.nearby)
@@ -507,11 +518,9 @@ class MainActivity : AppCompatActivity() {
             initScoreView()
         }
         if (sharedPref.getBoolean("multiplayer", false)) {
-            initMultiplayer()
             multiplayerEnabled = true
-            binding.recyclerViewMultiplayer.visibility = View.GONE
+            initMultiplayer()
             binding.textViewOp.visibility = View.VISIBLE
-            binding.textViewOp.setText(R.string.No_players_nearby)
         } else {
             multiplayerEnabled = false
             binding.recyclerViewMultiplayer.visibility = View.GONE
@@ -520,6 +529,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     public override fun onStop() {
+        multiplayerEnabled = false
+        binding.recyclerViewMultiplayer.removeCallbacks(expirePlayers)
         if (multiplayer != null) {
             Log.i("onStop", "disconnecting")
             multiplayer?.stopMultiplayer()
